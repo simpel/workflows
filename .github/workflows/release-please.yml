@@ -1,0 +1,51 @@
+name: Release please
+# Shared by every app repo. On each push to main it opens or updates the release PR (version
+# bump + CHANGELOG from Conventional Commits); merging that PR tags the release, and the caller
+# then builds and deploys. Reads release-please-config.json and .release-please-manifest.json
+# from the calling repo.
+#
+# The PR is opened with the release GitHub App's token, not GITHUB_TOKEN: GitHub runs no
+# workflows on PRs that GITHUB_TOKEN opens, and the release PR needs CI before it merges.
+#
+# Caller:
+#   release-please:
+#     permissions: { contents: write, pull-requests: write }
+#     uses: simpel/workflows/.github/workflows/release-please.yml@main
+#     with: { app-client-id: "${{ vars.RELEASE_APP_CLIENT_ID }}" }
+#     secrets: { RELEASE_APP_PRIVATE_KEY: "${{ secrets.RELEASE_APP_PRIVATE_KEY }}" }
+on:
+  workflow_call:
+    inputs:
+      app-client-id:
+        description: Client ID of the release GitHub App
+        required: true
+        type: string
+    secrets:
+      RELEASE_APP_PRIVATE_KEY:
+        required: true
+    outputs:
+      releases_created:
+        description: "'true' when merging the release PR created a release"
+        value: ${{ jobs.release-please.outputs.releases_created }}
+      tag_name:
+        description: Tag of the created release (single-package repos)
+        value: ${{ jobs.release-please.outputs.tag_name }}
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      releases_created: ${{ steps.release.outputs.releases_created || 'false' }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: actions/create-github-app-token@v3
+        id: app-token
+        with:
+          client-id: ${{ inputs.app-client-id }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

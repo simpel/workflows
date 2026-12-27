@@ -1,0 +1,32 @@
+name: PR title
+# Shared by every app repo. PRs are squash-merged with the PR title as the commit message, and
+# release-please builds versions and changelogs from those commits, so the title must be a
+# Conventional Commit: feat: …, fix: …, chore: …, ci: …, docs: …, refactor: …, perf: …,
+# test: …, build: …, revert: … (a scope and ! for breaking changes are allowed).
+#
+# Caller (.github/workflows/pr-title.yml):
+#   on:
+#     pull_request:
+#       types: [opened, edited, synchronize, reopened]
+#   jobs:
+#     pr-title:
+#       permissions: { pull-requests: read }
+#       uses: simpel/workflows/.github/workflows/pr-title.yml@main
+on:
+  workflow_call:
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Title is a Conventional Commit
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='feat|fix|chore|ci|docs|refactor|perf|test|build|revert|style'
+          if [[ "$TITLE" =~ ^($types)(\([a-z0-9._/-]+\))?!?:\ [^[:space:]] ]]; then
+            echo "ok: $TITLE"
+          else
+            echo "::error::PR title must be a Conventional Commit, e.g. 'feat: add X' or 'fix(web): Y'. Got: $TITLE"
+            exit 1
+          fi
